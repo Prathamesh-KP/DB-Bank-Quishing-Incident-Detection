@@ -1,59 +1,143 @@
-# DB Bank – Net Banking and UPI Framework
+<div align="center">
 
-DB Bank is a Flask, MySQL 8, and native Android UPI demonstration project for a DBMS course. It uses simple parameterized SQL, MySQL constraints, triggers, views, and stored procedures. Fraud scoring remains in the existing SQL `analyze_transaction` procedure.
+# DB Bank
 
-## Fresh setup
+### Quishing-to-Incident Detection Framework
 
-1. Run SQL scripts `01` to `12` in MySQL Workbench.
-2. Run SQL migrations 13 through 20 in numeric order, after scripts 01 to 12.
-3. Copy `.env.example` to `.env` and enter the local MySQL password and a secret key.
-4. Install Python packages and start the browser portal:
+**An explainable banking fraud prototype that brings suspicious messages, QR codes, account activity, and analyst decisions into one investigation.**
+
+`CYBERSECURITY` · `FINTECH` · `MYSQL` · `FLASK` · `ANDROID`
+
+**Incursion 2027** · Firewall Zero · Problem statement **FZ-1**
+
+[The challenge](#-the-challenge) · [How it works](#-how-it-works) · [Get started](#-get-started) · [Demo walkthrough](#-demo-walkthrough) · [Testing](#-testing)
+
+</div>
+
+---
+
+## 🎯 The challenge
+
+An attacker can hide a deceptive link in a QR code inside an email. If the recipient later signs in or makes a payment, the message and account activity may appear as disconnected pieces of evidence. An analyst needs context to investigate them together.
+
+DB Bank builds on an existing net banking and UPI demonstration to explore that investigation. An analyst submits a URL, QR image, or email; the application extracts and scores the URL locally, then presents possible related login and payment events for the selected demo customer.
+
+> **Academic prototype:** This system uses demo credentials and simulated banking data. It is not a production bank, a payment network, or a replacement for a security operations platform.
+
+## 🧭 How it works
+
+```text
+  Email (.eml)        QR image         URL
+       \                 |              /
+        └────── Local extraction ──────┘
+                       │
+             Explainable URL checks
+                       │
+          MySQL incident + evidence
+                       │
+   Customer login and outgoing payments
+          matched by customer and time
+                       │
+       Analyst timeline and decision log
+```
+
+The application **does not visit the submitted URL** during extraction or scoring. Related events are candidates based on the selected customer and a 24-hour window; the timeline does not establish that the URL caused a login or payment. URL risk points are separate from the existing SQL transaction fraud score.
+
+## ✨ Features
+
+| Area | What the prototype provides |
+|---|---|
+| **Email and QR analysis** | Extracts HTTP(S) links from `.eml` text and HTML, and decodes supported QR image attachments or standalone QR images locally. |
+| **Explainable URL checks** | Displays points and reasons for structural indicators such as HTTP, numeric IP hosts, user-info in URLs, long hostnames, and suspicious words in hostnames. |
+| **Unified incident timeline** | Shows submitted evidence alongside candidate customer logins and outgoing transactions within 24 hours. |
+| **Analyst case review** | Records Under Review, Confirmed Suspicious, False Positive, or Closed decisions with notes and an audit history. |
+| **Banking fraud engine** | Uses MySQL rules and `analyze_transaction` to score payment activity and generate fraud alerts. |
+| **Customer channels** | A Flask net banking portal and an Android UPI demo use the same backend and database. |
+
+Case decisions and payment decisions are separate: recording an incident as suspicious does **not** approve or reject a held transaction.
+
+## 🛠️ Technology
+
+| Layer | Technology |
+|---|---|
+| Web and API | Python 3, Flask, Jinja templates |
+| Database | MySQL 8, InnoDB, parameterized SQL, stored procedures and triggers |
+| Email and QR | Python email parser, OpenCV QR decoder |
+| Mobile | Native Android application, Java |
+| Detection | Transparent rule-based checks; no machine learning model |
+
+## 🚀 Get started
+
+### 1. Requirements
+
+- Python 3 and `pip`
+- MySQL 8 with MySQL Workbench
+- Git
+- Android Studio and Android SDK, only if running the Android app
+
+### 2. Clone the repository
+
+Open PowerShell in the folder where you want the project, then run:
 
 ```powershell
-cd "X:\Second Year BTech Computer Science\Semester 3\DBMS\Course Project\DBMS Project_0\finwatch"
+git clone https://github.com/Prathamesh-KP/DB-Bank-Quishing-Incident-Detection.git
+cd DB-Bank-Quishing-Incident-Detection
+```
+
+This repository folder is the project root. Use your own local clone location; no specific drive or laptop path is required.
+
+### 3. Create the demo database
+
+Start MySQL and connect through MySQL Workbench. On a **fresh demo database**, open and execute these files from the `sql` folder in the order shown:
+
+1. `01_create_database_and_tables.sql`, `02_indexes.sql`, `03_insert_sample_data.sql`
+2. `06_views.sql`, `07_functions_and_procedures.sql`, `08_triggers.sql`
+3. `09_detection_rules_data.sql`, `10_fraud_detection_procedure.sql`, `11_reporting_views.sql`
+4. The numbered migration files `13` through `22`, in numeric order
+
+There is no migration numbered 12 in that sequence. `04_basic_queries.sql` and `05_advanced_queries.sql` contain optional queries. **Do not treat `12_test_scenarios.sql` as a setup migration:** it inserts test transactions and changes demo data. The sample-data script is intended for a fresh database and should not be blindly rerun over existing records. Check Workbench's output for errors before proceeding.
+
+### 4. Configure the application
+
+From the project root:
+
+```powershell
+Copy-Item .env.example .env
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Open `.env` in an editor. Set `FINWATCH_DB_USER` and `FINWATCH_DB_PASSWORD` to your MySQL credentials, then paste the generated random value into `SECRET_KEY`. The default database name is `finwatch_db`. Keep `.env` private; it is excluded from Git.
+
+### 5. Install and run
+
+```powershell
 python -m pip install -r requirements.txt
 python app.py
 ```
 
-5. Open `http://127.0.0.1:5000`.
+Keep the terminal open and visit:
 
-## Presentation startup with ngrok (two Command Prompt windows)
+| Interface | Local address |
+|---|---|
+| Net banking | [http://127.0.0.1:5000/login](http://127.0.0.1:5000/login) |
+| Analyst dashboard | [http://127.0.0.1:5000/analyst/login](http://127.0.0.1:5000/analyst/login) |
 
-Use this setup when the website and Android phone need to work from different Wi-Fi networks or mobile data. Keep both windows open throughout the presentation.
+## 🎬 Demo walkthrough
 
-### Command Prompt 1 — start Flask and MySQL-backed application
+1. Sign in to the **analyst dashboard** using any analyst username and password, then open **Quishing & incident timelines**.
+2. Download the synthetic demonstration email. It contains an example URL and a QR image; neither points to a live phishing site.
+3. Select **Rahul Sharma (CUST001)** and upload the `.eml` file. Open the resulting incident to show the extracted links, risk points, and reasons.
+4. In a separate browser session, sign in to net banking as `CUST001` using the demo password `Maze@001` and any six-digit OTP. Make a small transfer to a saved beneficiary.
+5. Return to the incident and refresh it. Show the matching login, outgoing payment, and payment risk score on the timeline.
+6. Record an analyst decision and explain that customer/time correlation is a lead for investigation, not proof of causation.
 
-```powershell
-cd "X:\Second Year BTech Computer Science\Semester 3\DBMS\Course Project\DBMS Project_0\finwatch"
-python app.py
-```
+The timeline looks for events **after incident creation** and within the next 24 hours. A held payment can be approved or rejected separately from the main analyst dashboard.
 
-### Command Prompt 2 — publish Flask through the public ngrok HTTPS address
+### Demo customer accounts
 
-```powershell
-ngrok http 5000
-```
+These credentials are intentionally public and intended only for the seeded demo database. The website accepts any six-digit demo OTP.
 
-The configured ngrok development address is:
-
-- Net Banking portal: `https://expend-resupply-zigzagged.ngrok-free.dev/login`
-- Analyst Dashboard: `https://expend-resupply-zigzagged.ngrok-free.dev/analyst/login`
-
-Open the Net Banking URL in any browser. For the analyst portal, any analyst username and password work in this academic demonstration.
-
-The Android UPI application uses the same public ngrok API address. Install the current debug APK on the phone:
-
-```text
-android_upi\app\build\outputs\apk\debug\app-debug.apk
-```
-
-If the ngrok development address changes in the future, update `API_BASE_URL` in `android_upi/app/build.gradle`, rebuild the APK, and reinstall it. The Flask and ngrok processes must remain running for the website and Android app to work.
-
-## Demo customer logins
-
-Use the following accounts in both the website and the Android UPI application. The website accepts any six-digit OTP; the Android application accepts any six-digit demo UPI PIN.
-
-| Customer ID | Password | Customer |
+| Customer ID | Demo password | Customer |
 |---|---|---|
 | CUST001 | Maze@001 | Rahul Sharma |
 | CUST002 | Maze@002 | Priya Deshmukh |
@@ -66,35 +150,58 @@ Use the following accounts in both the website and the Android UPI application. 
 | CUST009 | Maze@009 | Arjun Mehta |
 | CUST010 | Maze@010 | Neha Verma |
 
-Every customer has the other nine primary accounts preloaded as saved beneficiaries. An internal payment credits the recipient account via the existing MySQL trigger.
+## 🔎 Risk scoring
 
-## Android UPI application (Phase 9)
+The banking engine calculates a **transaction risk score** by adding the points of matching active rules in `detection_rules`. The stored procedure and rule definitions are in `sql/10_fraud_detection_procedure.sql` and `sql/09_detection_rules_data.sql`.
 
-1. Start the Flask application above and keep it running.
-2. Open [android_upi](./android_upi) in Android Studio and allow Gradle sync.
-3. Run it on an Android Emulator or install the debug APK on a physical phone.
-4. The current Android build uses the public ngrok `API_BASE_URL`, so it can communicate with the same Flask/MySQL application from any Wi-Fi network while Flask and ngrok remain running.
+| Banking rule | Points | Banking rule | Points |
+|---|---:|---|---:|
+| High Amount | 30 | New Device | 20 |
+| Night Transaction | 15 | New Beneficiary | 25 |
+| Rapid Transactions | 25 | Unusual Amount | 20 |
+| Location Change | 15 | Account Drain | 30 |
+| Repeated Failures | 20 | | |
 
-The Android app uses `/api/mobile/*`; it never connects directly to MySQL and never contains a MySQL password. Its UPI payment endpoint calls the same `transfer_money` procedure as the website.
+The separately calculated **URL risk score** uses structural indicators in `quishing.py`. Neither score is a probability, and the URL rules have not yet been benchmarked against a labelled dataset.
 
-## Bank analyst dashboard (Phase 10)
+## 📱 Android and remote demos
 
-Open http://127.0.0.1:5000/analyst/login locally, or `https://expend-resupply-zigzagged.ngrok-free.dev/analyst/login` during the public ngrok demonstration. Any analyst ID and password work for this academic demonstration. The analyst dashboard shows open alerts, high-risk customers, daily alert totals, rule effectiveness, held transactions, and a decision audit log. It uses existing MySQL procedures to approve or reject held payments. Select **Load 9 suspicious demo transactions** to generate varied SQL-only alerts between the existing demo customers.
+Open `android_upi` in Android Studio, sync Gradle, and build a debug APK. The mobile app calls Flask's `/api/mobile/*` routes; it does not connect directly to MySQL.
 
-## Main database safety demonstration
+The Android project's `API_BASE_URL` in `android_upi/app/build.gradle` contains a demo-specific ngrok address. For a physical phone on another network, start Flask and a tunnel to port 5000, replace that value with **your own current HTTPS endpoint**, then rebuild and reinstall the APK. The computer running Flask, MySQL, and the tunnel must stay online. Local Android emulators can instead use `http://10.0.2.2:5000`.
 
-`transfer_money` starts a MySQL transaction, locks the sender row with `SELECT ... FOR UPDATE`, checks balance and transfer limits, inserts the transaction, calls `analyze_transaction`, then commits. An error invokes its rollback handler. High-risk transfers are changed to Pending and held until an analyst approves or rejects them.
+> Demo authentication and publicly documented passwords make this application unsuitable for exposure to the public internet. Use synthetic data in a controlled demonstration environment.
 
-## Legacy UI
+## 🧪 Testing
 
-`apps/netbanking` is the archived Tkinter prototype. The browser portal in this folder is the main customer interface.
-### Quishing incident demonstration
+The quishing integration test submits a synthetic email containing a URL and QR attachment, logs in as a demo customer, makes a ₹1 transfer, and records analyst decisions:
 
-Run both `sql/21_quishing_incidents.sql` and `sql/22_quishing_evidence_decisions.sql` in MySQL Workbench. In the analyst console, download the synthetic `.eml` example, upload it for customer CUST001, then log in as that customer and make a small demo transfer. Refresh the incident to see the login, payment risk and analyst decision history. The email contains a plain-text URL and a QR image; neither destination is visited. Incident decisions do not approve or reject payments.
+```powershell
+python -m unittest discover -s tests -p test_quishing_demo.py
+```
 
-The opt-in integration test `python -m unittest discover -s tests -p test_quishing_demo.py` creates persistent test cases and a ₹1 transfer between demo accounts. Run it only against demo data.
+**Run only against a demo database.** The test creates persistent incidents, login records, decisions, and a ₹1 transfer; it does not automatically remove them.
 
-Install the updated dependencies with `python -m pip install -r requirements.txt` and run `sql/21_quishing_incidents.sql` in MySQL Workbench against `finwatch_db`. Restart the Flask application. Sign in at `/analyst/login`, then select **Quishing & incident timelines**. Choose a demo customer and upload a QR image containing a safe test URL, or enter a URL directly. The server decodes and inspects it locally without visiting the destination. Open the resulting incident, then log in as that customer and create a demo transfer. Refresh the timeline to see login and outgoing transaction events within 24 hours of the evidence submission.
+## 🗂️ Project structure
 
-The timeline links events by selected customer and time, not by verified scan or compromise. URL points are separate from the existing transaction fraud score and indicate structural warning signs, not a verified phishing verdict. Do not upload sensitive messages or use real credentials. The application uses demo authentication and is not suitable for public production deployment.
+```text
+├── app.py                         Flask portal, API, analyst routes
+├── quishing.py                    Offline extraction and URL checks
+├── db.py / config.py              MySQL connection and configuration
+├── templates/                     Web and analyst pages
+├── static/                        Styles and project assets
+├── sql/                           Schema, rules, procedures, migrations
+├── android_upi/                   Android UPI demonstration app
+├── tests/                         Quishing integration test
+├── docs/                          Project documentation and test plan
+├── requirements.txt               Python dependencies
+└── .env.example                   Local configuration template
+```
 
+## 🧩 Current scope and next steps
+
+This prototype processes uploaded evidence; it does not continuously ingest a mailbox or SIEM, determine whether a user actually scanned a QR code, expand arbitrary shortened URLs offline, or establish causation. Planned improvements include labelled detection evaluation, richer log ingestion and event provenance, and stronger authentication and deployment controls.
+
+---
+
+<div align="center"><strong>DB Bank</strong> · Built for the Incursion FZ-1 hackathon challenge</div>
